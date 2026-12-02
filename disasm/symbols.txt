@@ -1,0 +1,370 @@
+; Annotations for tools/z80dis.py. Comments here are copied into crush.asm.
+inline 30
+strcall 2880
+strcall 2de9
+
+; ---------------------------------------------------------------- vectors
+code 0000 reset
+code 0010 swap_nibbles          ; rst $10: rotate A by four bits
+code 0030 stream_set_ptr        ; rst $30: the bytes after the rst are the new music stream
+code 0038 isr_vblank            ; video interrupt, once per frame
+label 0081 cold_start
+
+; ---------------------------------------------------------------- general
+code 2152 add_hl_a              ; HL += A
+code 2880 draw_column           ; inline [len, dest, bytes]: writes one byte every $20
+code 2895 fill_sequence         ; C runs of ($20 - E) bytes, A increments
+code 28a7 fill_constant         ; C runs of ($20 - E) bytes of A
+code 2dc5 clear_bytes           ; B zero bytes at HL
+code 2dcb fill_c                ; C copies of A at HL
+code 2dd1 fill_bc               ; fill_c repeated B times
+code 2dd7 flip_off
+code 2dda flip_on
+code 2de0 sound_disable
+code 2de3 sound_enable
+code 2de9 copy_inline           ; inline [len, dest, bytes]: contiguous copy
+code 2e2a draw_credit_labels
+code 2e4c draw_hiscore_label
+code 2e5b fill_color_ram        ; A -> 4400-47FF
+code 2e65 fill_video_ram        ; A -> 4000-43FF
+code 2e6f draw_board_base       ; unpacks board_nibbles and patches in the roller bays
+
+; ---------------------------------------------------------------- protection
+code 1800 protection_tick       ; Make Trax protection counter (write to 5004)
+code 3ab5 protection_tick_b     ; second copy of protection_tick
+code 3ad0 protection_check
+
+; ---------------------------------------------------------------- sound
+code 31c0 sfx_b_start_82
+code 31c9 sfx_b_start_81
+code 31d1 sfx_b_stop
+code 31d7 sfx_a_start_82
+code 31e0 sfx_c_start
+code 31ee sfx_a_start_81
+code 31f4 sfx_a_start_85
+code 31fa sound_protection_hook
+code 320d sound_frame           ; sound driver, called from isr_vblank
+code 3282 music_frame
+code 3308 sound_flush           ; shadow registers -> WSG
+code 3314 stream_run_command    ; a zero byte in a stream is inline Z80 code
+code 32d4 stream_next
+code 3319 stream_duration
+code 3331 stream_note
+code 333d note_frequency
+code 334d route_note
+code 336a store_frequency
+code 3387 player_frame
+code 33bb envelope_volume
+code 33e1 sfx_b_load
+code 33ec sfx_a_load_82
+code 33f7 sfx_b_load_81
+code 3402 sfx_a_load_81
+code 3414 sfx_c_load
+code 341f sfx_run
+code 3438 sfx_swap
+ram 4c40 snd_shadow
+ram 4c50 snd_player
+ram 4c58 snd_env_step
+ram 4c59 snd_frames_left
+ram 4c5a snd_stream_ptr
+ram 4c5c snd_music_req
+ram 4c5d snd_sfx_a_req
+ram 4c5e snd_sfx_b_req
+ram 4c5f snd_sfx_c_req
+ram 4c60 snd_sfx_a_save
+ram 4c6c snd_sfx_b_save
+ram 4cf0 snd_sfx_c_save
+
+data  329d 32c1 snd_music_init  ; 3 player blocks of 12 bytes (last word = stream)
+words 3447 3459 snd_envelope_ptrs
+data  3459 3488 snd_envelopes   ; two 4-bit volume steps per byte, 0 ends
+data  3488 3490 snd_durations
+words 3490 34d0 snd_frequencies
+data  34d0 3518 snd_sfx_init    ; 6 player blocks of 12 bytes
+
+; Streams: note bytes, with a zero byte introducing a command block.
+code 3518 stream_3518
+code 357f stream_357f
+code 3596 stream_3596
+code 35c2 stream_35c2
+code 35ca stream_35ca
+code 35e9 stream_35e9
+code 360d stream_360d
+code 3618 stream_3618
+code 3638 stream_3638
+code 3640 stream_3640
+code 3663 stream_3663
+code 366b stream_366b
+code 368d stream_368d
+code 3694 stream_3694
+code 36aa stream_36aa
+code 36cc stream_36cc
+code 36d4 stream_36d4
+code 36f1 stream_36f1
+code 3714 stream_3714
+code 371c stream_371c
+code 373a stream_373a
+data 3529 357f notes_3529
+data 3594 3596 notes_3594
+data 35a2 35c2 notes_35a2
+data 35d6 35e9 notes_35d6
+data 35f0 360d notes_35f0
+data 3617 3618 notes_3617
+data 3624 3638 notes_3624
+data 363f 3640 notes_363f
+data 364c 3663 notes_364c
+data 3677 368d notes_3677
+data 3693 3694 notes_3693
+data 36a0 36aa notes_36a0
+data 36b6 36cc notes_36b6
+data 36d3 36d4 notes_36d3
+data 36db 36f1 notes_36db
+data 36f8 3714 notes_36f8
+data 3728 373a notes_3728
+data 374b 3757 notes_374b
+fill 3757 3803 junk_3757        ; leftover development-system memory
+
+; ---------------------------------------------------------------- tables
+data 0e45 0ef9 tbl_0e45
+data 0908 0923 tbl_0908
+data 135f 139b tbl_135f
+data 1a54 1ab4 tbl_1a54
+data 206d 209d tbl_206d
+data 22a0 22b5 tbl_22a0
+data 2324 2344 tbl_2324
+data 2435 243f txt_game_over
+data 24cd 24fd tbl_24cd
+data 3000 31c0 board_nibbles    ; 448 bytes -> 896 tiles F0-FF, playfield 4040-43BF
+data 3b32 3b4a tbl_3b32
+
+
+; ---------------------------------------------------------------- main loop
+label 0246 boot_init
+label 027b main_loop            ; one step per video frame
+label 02e2 pause_animation
+label 030b game_frame           ; gameplay: not analysed yet
+label 0393 wait_vblank
+code 395f hold_pause_for_music
+code 23bc blink_player_label
+code 23fc pause_message
+
+; ---------------------------------------------------------------- interrupt
+code 0bd2 coins
+code 0bf7 coin_input
+code 0c44 coin_protection_slot
+code 2bdd start_buttons
+code 2c23 start_protection_slot
+code 13d6 sprites
+code 145d put_sprite
+code 1490 sprite_x
+code 14a3 sprite_y
+code 2df7 controls
+code 2f37 first_direction
+code 2800 status_lines
+code 2858 print_score
+code 2861 print_bcd
+code 286e print_digit
+
+; ---------------------------------------------------------------- screens
+code 0b66 boot_screen
+code 0bc5 boot_pattern
+code 1be7 read_switches
+code 1da8 highscore_reset
+code 039f level_setup
+code 0d50 clear_screen
+code 2238 draw_level_icons
+code 2344 clear_icon_area
+code 1000 draw_roller_bays
+code 21ac draw_lives
+code 2c5a reset_objects
+code 39ea update_level_icons
+code 0c54 credit_screen
+code 0cbf draw_title
+code 0cdf draw_game_over_banner
+code 0d02 clear_message_lines
+code 069f color_line
+code 3c80 highscore_screen
+code 3cc7 highscore_draw_table
+code 3d0f highscore_draw_row
+code 3d26 highscore_draw_score
+code 3cdd highscore_headings
+code 3ce3 draw_table_title
+
+; ---------------------------------------------------------------- initials
+code 1dc4 initials_entry
+code 1df1 highscore_insert
+code 1e20 insert_score
+code 1e6c compare_score
+code 3dd8 draw_entry_screen
+code 3df1 draw_entry_help
+code 0ef9 entry_frame
+code 3eb0 entry_countdown
+code 0f35 entry_delete
+code 0f4d entry_accept
+code 0f6b edited_entry
+code 0f80 entry_roll_forward
+code 0f99 entry_roll_back
+code 0fb2 entry_repeat_tick
+code 1050 frame_counter
+
+ram 4c00 dsw_copy
+ram 4c01 lives_setting
+ram 4c19 coin1_state
+ram 4c1a coin2_state
+ram 4c1c p1_lives
+ram 4c1d p2_lives
+ram 4c1e credits
+ram 4c20 game_mode
+ram 4c22 vblank_flag
+ram 4c80 hi_score
+ram 4c83 frame_count
+ram 4c87 mode_timer
+ram 4c90 pause_timer
+ram 4c9f level_icons
+ram 4cac attract_state
+ram 4cad credit_screen_state
+ram 4cae entry_state
+ram 4caf entry_timer
+ram 4e00 player_state
+ram 4e06 level
+ram 4e40 hs_table
+ram 5000 io_in0
+ram 5040 io_in1
+ram 5080 io_dsw1
+
+; ---------------------------------------------------------------- lives, levels
+code 047f life_start
+code 0424 level_next
+code 12c6 dissolve
+code 12de dissolve_pass
+code 239d set_level_bonus
+code 246c swap_boards
+code 2481 collect_footprints
+code 24b5 footprint_index
+code 24fd footprint_color
+code 250b restore_footprints
+code 2536 footprint_tile
+code 254f swap_paint_state
+code 259b pack_color
+code 25c9 unpack_color
+code 25f1 lift_bridge_rollers
+code 2627 park_bridge_rollers
+code 2000 level_mod_6
+
+; ---------------------------------------------------------------- player
+code 0a4f find_open_directions
+code 22b5 probe_tiles
+code 22cf tile_walkable
+code 0b40 position_directions
+code 243f choose_directions
+code 1327 apply_corridor_limits
+code 2640 move_objects
+code 2679 move_object
+code 2692 extra_step_due
+code 2c3f step_object
+code 2c7f cell_offset
+code 2d48 next_object
+code 1abe test_aligned
+code 2ae4 steer_player
+code 0a1d board_bridge_roller
+code 0923 player_bay
+code 0926 object_bay
+code 0981 ride_bridge_roller
+code 09ff animate_bridge_roller
+code 3af1 bridge_timer
+code 14aa draw_under_bridges
+code 1545 overlay_for
+code 2c97 animate_rollers
+code 2ced face_objects
+
+; ---------------------------------------------------------------- painting
+code 1d52 select_paint_color
+code 15c6 paint
+code 1688 paint_cell
+code 218a clean_footprint
+code 139b skip_under_bridge
+code 127d check_level_done
+code 236c award_extra_life
+code 3a29 add_score
+code 3b4a bonus_open
+code 3c17 bonus_enter
+code 3bd7 bonus_close
+code 3be5 bonus_erase
+code 3c61 bonus_redraw
+
+ram 4e07 pursuer_flags
+ram 4e11 riding_bridge
+ram 4e12 footprints_left
+ram 4e19 paint_color
+ram 4e1e hole_flags
+
+; ---------------------------------------------------------------- enemies
+code 088f enemy_wander
+code 1058 random_direction
+code 08b7 demo_steering
+code 08e1 pursuer_limits
+code 181b enemy_chase
+code 188e nearest_enemy
+code 18dd steer_pursuer
+code 1907 take_choice
+code 191c towards_player
+code 191f towards_target
+code 196f pursuer_target
+code 19f6 approach_limit
+code 1c14 player_near
+code 1c34 away_from_player
+code 0800 enemy_charge
+code 081a charge
+code 086b sight_line
+code 0d73 guard_roller
+code 3afd wary_turn
+code 1ae0 enemy_tunnels
+code 1b33 wrap_route
+code 0daa enemy_dodge
+code 0df9 dodge_directions
+code 1c5b enemy_side_step
+code 1cb6 set_speeds
+code 3986 enemy_revive
+code 39ae revive
+code 1bb0 enemy_release
+code 1bcd leave_nest
+
+; ---------------------------------------------------------------- collisions
+code 2d55 squash_enemies
+code 2f57 award_squash
+code 39f7 points_shape
+code 3a39 double_bonus
+code 3806 check_caught
+code 2bc3 lose_life
+code 2a93 update_hiscore
+
+; ---------------------------------------------------------------- pursuer
+code 10cc pursuer_appear
+code 1075 pursuer_timeout
+code 116a pursuer_catch
+code 200a pursuer_footprints
+code 209d draw_print
+code 19c0 pursuer_leave
+
+; ---------------------------------------------------------------- scenery, demo
+code 11f6 animate_scenery
+code 22ec spin_marks
+code 0575 demo_step
+code 05c5 drop_banners
+label 05e1 demo_setup_scene1
+label 0605 demo_scene1
+label 065d demo_scene3
+label 3809 demo_scene7
+label 390a demo_setup_scene7
+label 3951 demo_scene_pause
+code 393b demo_freeze_flat
+code 3a94 check_signature
+
+ram 4c8c anim_divider
+ram 4c9e recent_rides
+ram 4e03 paint_count
+ram 4e08 pursuer_wait
+ram 4e10 pursuer_leave_timer
+ram 4e1b squashes
+ram 4fc0 demo_scene
+ram 4fc1 demo_progress

@@ -1,0 +1,13 @@
+# Material derived from the ROMs: not to be published
+roms/
+roms_cr/
+assets/
+disasm/crush.asm
+*.bin
+*.5e
+*.5f
+*.4a
+
+build/
+third_party/
+__pycache__/
